@@ -4,3 +4,4 @@ cache/
 alerts/
 __pycache__/
 *.pyc
+*.bak*
