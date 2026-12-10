@@ -40,6 +40,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.secbrief.run.plist
 launchctl kickstart gui/$(id -u)/com.secbrief.run   # test-fire once
 ```
 
+After editing the plist, reload it: `launchctl bootout gui/$(id -u)/com.secbrief.run`,
+then bootstrap again.
+
 ## Linux (cron)
 
 ```
