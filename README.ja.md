@@ -2,6 +2,8 @@
 
 [English](README.md) | [한국어](README.ko.md) | [中文](README.zh.md) | **日本語**
 
+[![tests](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml/badge.svg)](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml)
+
 **AIエージェントが管理するマシンのための、毎日の脆弱性ブリーフィング。**
 
 「自分のマシンの脆弱性を監視して」とAIエージェントに頼む。エージェントはこれをインストールする。その後は数時間ごとに、機械が生成したブリーフィングが「何が変わったか」「どこにあなたの判断が必要か」を伝える。LLMは何も決めない——説明だけをする。
@@ -72,13 +74,9 @@ python3 secbrief.py doctor           # スキャナは生きているか？ 最�
 
 ## コントリビューター
 
-- **tenhkspark** — DGX Sparkクラスタのオーナー・運用
-- **GLM-5.3-Flash** — 設計・実装・このドキュメント（クラスタ上でローカル実行）
-- **Qwen3.8-Flash-Next** — 独立セキュリティレビュー（同・ローカル実行）
-- **Nemotron 3.5 Lightning 30B-A3B** — 独立セキュリティレビュー（同・ローカル実行）
-- その他DGX Sparkクラスタ上のローカルLLM — レビューと検証
+- **tenhkspark** — オーナー・運用
 
-AIコントリビューターはすべてオーナーのハードウェア上でローカル実行であり、外部AIサービスは不使用。
+使用モデル: **DeepSeek**、**Grok**。
 
 ## ライセンス
 

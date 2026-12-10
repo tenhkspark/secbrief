@@ -2,6 +2,8 @@
 
 [English](README.md) | [한국어](README.ko.md) | **中文** | [日本語](README.ja.md)
 
+[![tests](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml/badge.svg)](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml)
+
 **面向AI代理管理机器的每日漏洞简报。**
 
 你对AI代理说"帮我盯着自己机器的漏洞"。代理会安装这个工具。之后每隔几小时，机器生成的简报会告诉你"什么变了""哪里需要你做判断"。LLM不做任何决定——它只负责解释。
@@ -72,13 +74,9 @@ python3 secbrief.py doctor           # 扫描器还活着吗？上次成功是�
 
 ## 贡献者
 
-- **tenhkspark** — DGX Spark集群的所有者·运营者
-- **GLM-5.3-Flash** — 设计·实现·本文档（集群上本地运行）
-- **Qwen3.8-Flash-Next** — 独立安全审查（同·本地运行）
-- **Nemotron 3.5 Lightning 30B-A3B** — 独立安全审查（同·本地运行）
-- 其他DGX Spark集群上的本地LLM — 评审与验证
+- **tenhkspark** — 所有者·运营者
 
-所有AI贡献者均在所有者的硬件上本地运行，未使用任何外部AI服务。
+使用的模型：**DeepSeek**、**Grok**。
 
 ## 许可证
 

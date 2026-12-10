@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in secbrief behaved wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public issue: **do not paste real hostnames, IPs, package
+        lists or config contents.** Use placeholders such as `myhost`,
+        `192.0.2.10` and `me`.
+
+  - type: dropdown
+    id: route
+    attributes:
+      label: Where did it fail?
+      options:
+        - init / setup
+        - run (collection or matching)
+        - doctor
+        - paste (LLM pack)
+        - scheduling (launchd or cron)
+        - something else
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Python version
+      placeholder: "macOS 15.2 / Python 3.9.6, or Ubuntu 22.04 / Python 3.10"
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: What you ran
+      description: The exact command, with names and IPs replaced by placeholders.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+      description: What you expected, and what happened instead (error text, briefing header lines).
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal repro without private data
+      description: Smallest steps that reproduce it. A fixture with `myhost` / `192.0.2.10` is ideal.
+    validations:
+      required: false

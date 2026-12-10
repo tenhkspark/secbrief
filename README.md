@@ -2,6 +2,8 @@
 
 **English** | [한국어](README.ko.md) | [中文](README.zh.md) | [日本語](README.ja.md)
 
+[![tests](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml/badge.svg)](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml)
+
 **A daily vulnerability briefing for AI-agent-managed machines.**
 
 You tell an AI agent "watch my machines for vulnerabilities." The agent installs
@@ -120,13 +122,9 @@ reporting policy). No secrets belong in `config.json`; `.gitignore` ships with
 
 ## Contributors
 
-- **tenhkspark** — owner and operator of the DGX Spark cluster
-- **GLM-5.3-Flash** — design, implementation, and this documentation (running locally on the cluster)
-- **Qwen3.8-Flash-Next** — independent security review (running locally on the cluster)
-- **Nemotron 3.5 Lightning 30B-A3B** — independent security review (running locally on the cluster)
-- other local models on the DGX Spark cluster — reviews and verification
+- **tenhkspark** — owner and operator
 
-All AI contributors ran locally on the owner's hardware; no external AI services were involved.
+Models used: **DeepSeek** and **Grok**.
 
 ## License
 

@@ -2,6 +2,8 @@
 
 [English](README.md) | **한국어** | [中文](README.zh.md) | [日本語](README.ja.md)
 
+[![tests](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml/badge.svg)](https://github.com/tenhkspark/secbrief/actions/workflows/tests.yml)
+
 **AI 에이전트가 관리하는 머신을 위한 매일의 취약점 브리핑.**
 
 "내 머신의 취약점을 지켜봐 줘"라고 AI 에이전트에게 부탁하세요. 에이전트가 이것을 설치합니다. 그 후로는 몇 시간마다 머신이 생성한 브리핑이 "무엇이 바뀌었는지", "어디에 당신의 판단이 필요한지"를 알려줍니다. LLM은 아무것도 결정하지 않습니다 — 설명만 합니다.
@@ -72,13 +74,9 @@ python3 secbrief.py doctor           # 스캐너가 살아 있는가? 마지막 
 
 ## 기여자
 
-- **tenhkspark** — DGX Spark 클러스터 소유자 · 운영
-- **GLM-5.3-Flash** — 설계 · 구현 · 이 문서 (클러스터에서 로컬 실행)
-- **Qwen3.8-Flash-Next** — 독립 보안 리뷰 (같음 · 로컬 실행)
-- **Nemotron 3.5 Lightning 30B-A3B** — 독립 보안 리뷰 (같음 · 로컬 실행)
-- 기타 DGX Spark 클러스터의 로컬 LLM — 리뷰와 검증
+- **tenhkspark** — 소유자 · 운영자
 
-AI 기여자는 모두 소유자의 하드웨어에서 로컬 실행이며, 외부 AI 서비스는 사용하지 않았습니다.
+사용한 모델: **DeepSeek**, **Grok**.
 
 ## 라이선스
 

@@ -44,7 +44,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 UA = f"secbrief/{VERSION}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
