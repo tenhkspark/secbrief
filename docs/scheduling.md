@@ -59,6 +59,9 @@ that mails or pushes when the file's mtime advances:
 [ "$(stat -f %m ~/.secbrief/alerts/SECBRIEF-ALERT.md)" -gt "$LAST_SEEN" ] && your-notify.sh
 ```
 
+Channel recipes (desktop, ntfy, Apprise, email, webhooks) and a working watcher:
+`docs/notify.md` and `notify.example.sh`.
+
 ## Death check (the one that matters)
 
 A scanner that stops running looks identical to "no vulnerabilities". Check

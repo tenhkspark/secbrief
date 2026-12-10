@@ -3,6 +3,14 @@
 All notable changes to secbrief are recorded here. Versions are
 `vMAJOR.MINOR.PATCH`.
 
+## Unreleased
+
+### Added
+
+- `docs/notify.md` and `notify.example.sh`: channel recipes (desktop, ntfy,
+  Apprise, email, chat webhooks) and a watcher that sends only a line count by
+  default, with the full alert body as an opt-in.
+
 ## v0.1.1 — 2026-12-10
 
 Fixes from an audit of v0.1.0. No new data sources: still the same three
