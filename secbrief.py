@@ -66,6 +66,7 @@ DEFAULT_CONFIG = {
     "kev_csv_url": "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv",
     "brew_api": "https://formulae.brew.sh/api/formula/{name}.json",
     "http_timeout": 60,
+    "cache_ttl_days": 7,                  # re-fetch an OSV detail older than this
     "max_detail_fetch": 150,              # per run; the rest are deferred to the next run
     "deb_batch_size": 100,                # querybatch chunk (OSV hard cap is 1000 queries)
     "detail_sleep": 0.1,
@@ -115,6 +116,22 @@ def fetch_json(url, timeout=30):
     return json.loads(fetch_url(url, timeout=timeout))
 
 
+BREW_PATHS = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
+
+
+def find_brew():
+    """Absolute path of brew, or None. launchd has no Homebrew in PATH, so
+    fall back to the standard prefixes; otherwise brew monitoring is skipped
+    silently (and the briefing shows `brew=0 watched` with no error)."""
+    p = shutil.which("brew")
+    if p:
+        return p
+    for cand in BREW_PATHS:
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
 def run(cmd, timeout=120):
     """Run a subprocess, return (rc, stdout, stderr). Never raises."""
     try:
@@ -148,16 +165,25 @@ def inv_pip(python):
             for i in items if i.get("name") and i.get("version")]
 
 
-def inv_brew(watch):
-    """Return {name: installed_version} for the watch list (local macOS)."""
-    rc, out, _ = run(["brew", "list", "--versions"], timeout=180)
+def inv_brew(watch, brew=None):
+    """Return {name: installed_version} for the watch list (local macOS).
+
+    launchd runs with PATH=/usr/bin:/bin:/usr/sbin:/sbin, so `brew` is not on
+    PATH there; callers pass an absolute path from find_brew(). A line with
+    several installed versions (`python@3.14 3.14.0 3.14.1`) reports the
+    newest (last token), not the oldest.
+    """
+    brew = brew or find_brew()
+    if not brew:
+        raise RuntimeError("brew not found (PATH and standard prefixes)")
+    rc, out, _ = run([brew, "list", "--versions"], timeout=180)
     if rc != 0:
         raise RuntimeError("brew list failed (is Homebrew installed?)")
     installed = {}
     for line in out.splitlines():
         parts = line.split()
         if len(parts) >= 2:
-            installed[parts[0]] = parts[1]
+            installed[parts[0]] = parts[-1]
     return {n: installed[n] for n in watch if n in installed}
 
 
@@ -197,10 +223,11 @@ def inv_deb_host(host):
     rc, out, _ = run(["ssh"] + ssh_opts + [target,
                       '. /etc/os-release && echo "$ID"'], timeout=30)
     distro = out.strip() or "ubuntu"
-    rc, out, _ = run(["ssh"] + ssh_opts + [target,
-                      "apt-get -s upgrade 2>/dev/null | grep '^Inst ' || true"], timeout=300)
+    rc, out, err = run(["ssh"] + ssh_opts + [target, "apt-get -s upgrade"], timeout=300)
     if rc != 0:
-        raise RuntimeError(f"apt-get -s upgrade failed on {target}")
+        # No `| grep ... || true` here: that made the rc always 0, so an apt
+        # failure silently became "no fixes anywhere" instead of a degraded run.
+        raise RuntimeError(f"apt-get -s upgrade failed on {target}: {err.strip()[:200]}")
     return {"release": release, "distro": distro, "packages": packages,
             "upgradable": parse_apt_sim(out)}
 
@@ -214,11 +241,13 @@ def build_inventory(cfg):
             inv["pypi"].extend(inv_pip(py))
         except Exception as e:
             inv["errors"].append(f"pip[{py}]: {e}")
-    if sys.platform == "darwin" and shutil.which("brew"):
-        try:
-            inv["brew"] = inv_brew(cfg["brew_watch"])
-        except Exception as e:
-            inv["errors"].append(f"brew: {e}")
+    if sys.platform == "darwin":
+        brew = find_brew()
+        if brew:
+            try:
+                inv["brew"] = inv_brew(cfg["brew_watch"], brew)
+            except Exception as e:
+                inv["errors"].append(f"brew: {e}")
     for host in cfg["deb_hosts"]:
         try:
             inv["deb_hosts"][host["name"]] = inv_deb_host(host)
@@ -261,17 +290,19 @@ def osv_vuln_detail(vid, cfg, cache=None):
     cache_dir = os.path.join(cfg["cache_dir"], "osv")
     os.makedirs(os.path.expanduser(cache_dir), exist_ok=True)
     cpath = os.path.join(os.path.expanduser(cache_dir), vid.replace("/", "_") + ".json")
+    ttl_days = cfg.get("cache_ttl_days", 7)
     if os.path.exists(cpath):
         try:
-            with open(cpath, encoding="utf-8") as f:
-                d = json.load(f)
-            if d.get("id") == vid:
-                return d, True
+            fresh = (time.time() - os.path.getmtime(cpath)) <= ttl_days * 86400
+            if fresh:
+                with open(cpath, encoding="utf-8") as f:
+                    d = json.load(f)
+                if d.get("id") == vid:
+                    return d, True
         except (json.JSONDecodeError, OSError):
-            pass  # corrupted cache entry: refetch
+            pass  # corrupted/stale cache entry: refetch
     d = fetch_json(cfg["osv_vuln_url"] + vid, timeout=cfg["http_timeout"])
-    with open(cpath, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
+    atomic_write(cpath, json.dumps(d, ensure_ascii=False))
     return d, False
 
 
@@ -293,13 +324,37 @@ def brew_latest(name, cfg):
 
 
 # ---------------------------------------------------------------- matching
-def extract_cve(vuln):
+def extract_cves(vuln):
+    """All CVE ids on an advisory, primary first.
+
+    One advisory can alias several CVEs (GHSA especially); KEV escalation must
+    look at every one of them, not just the first match.
+    """
     ids = [vuln.get("id", "")] + [a for a in vuln.get("aliases", []) if isinstance(a, str)]
+    out = []
     for i in ids:
         m = CVE_RE.search(i)
-        if m:
-            return m.group(0)
-    return None
+        if m and m.group(0) not in out:
+            out.append(m.group(0))
+    return out
+
+
+def extract_cve(vuln):
+    cves = extract_cves(vuln)
+    return cves[0] if cves else None
+
+
+def _eco_matches_release(eco, release):
+    """True when the ecosystem names this distro release.
+
+    `endswith(release)` fails for `Ubuntu:24.04:LTS` (the string ends in
+    `:LTS`); match on colon-separated components instead.
+    """
+    if not release or release == "unknown":
+        return False
+    if eco == release or eco.endswith(":" + release):
+        return True
+    return release in eco.split(":")[1:]
 
 
 def advisory_fix_version(vuln, package, release, expected_eco=None):
@@ -321,7 +376,7 @@ def advisory_fix_version(vuln, package, release, expected_eco=None):
         return None
     best = None
     for eco, aff in candidates:
-        if release and release != "unknown" and eco.endswith(release):
+        if _eco_matches_release(eco, release):
             best = aff  # release-exact entry wins
             break
         if best is None:
@@ -360,8 +415,8 @@ def match_inventory(inv, cfg, kev_ids, fetch_detail):
     source_url, fingerprint).
     """
     findings = []
-    cov = {"queries": 0, "advisories_fetched": 0, "deferred": 0, "cap_hit": False,
-           "gate_dropped": 0, "clean_packages": 0}
+    cov = {"queries": 0, "advisories_fetched": 0, "cache_hits": 0, "deferred": 0,
+           "cap_hit": False, "gate_dropped": 0, "clean_packages": 0}
     cap = cfg["max_detail_fetch"]
 
     def get_detail(vid):
@@ -381,6 +436,8 @@ def match_inventory(inv, cfg, kev_ids, fetch_detail):
         if not cached:
             cov["advisories_fetched"] += 1
             time.sleep(cfg.get("detail_sleep", 0.1))
+        else:
+            cov["cache_hits"] += 1  # cache hits are free: never count against the cap
         return d
 
     # --- PyPI (local python envs) — purl queries keep results ecosystem-exact ---
@@ -411,11 +468,11 @@ def match_inventory(inv, cfg, kev_ids, fetch_detail):
                                  for a in detail.get("affected", []))
                     if not eco_ok:
                         continue  # name collision in another ecosystem
-                    cov["advisories_fetched"] += 1
+                    cves = extract_cves(detail)
+                    cve = cves[0] if cves else None
+                    kev = any(c in kev_ids for c in cves)
                     fixed = advisory_fix_version(detail, item["name"], None,
                                                  expected_eco="PyPI")
-                    cve = extract_cve(detail)
-                    kev = bool(cve and cve in kev_ids)
                     sev = (detail.get("database_specific") or {}).get("severity")
                     cls = classify(fixed is not None, kev, sev)
                     why = f"fix={'あり(' + fixed + ')' if fixed else 'なし'} / KEV={kev}"
@@ -694,8 +751,8 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
                  f"deb_hosts={list(inv['deb_hosts'].keys()) or 'none'}, "
                  f"brew={len(inv['brew'])} watched")
     lines.append(f"- osv queries: {cov['queries']} | advisories fetched: "
-                 f"{cov['advisories_fetched']} | deferred: {cov['deferred']} | "
-                 f"clean packages: {cov['clean_packages']}")
+                 f"{cov['advisories_fetched']} | cache hits: {cov.get('cache_hits', 0)} | "
+                 f"deferred: {cov['deferred']} | clean packages: {cov['clean_packages']}")
     lines.append(f"- gate dropped (unverifiable lines): {cov.get('gate_dropped', 0)}")
     if cov.get("brew_stale_index"):
         lines.append("- brew index: STALE — drift verdicts are 判定不能")
@@ -743,10 +800,15 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
             lines.append(render_one(f))
         lines.append("")
 
+    # accepted items keep their base class for sectioning: `推奨（accepted）`
+    # used to vanish because the section filter was an exact == match.
+    def base_cls(c):
+        return c.replace("（accepted）", "")
+
     section("要対応", [f for f in findings if f["class"].startswith("要対応")])
-    section("推奨", [f for f in findings if f["class"] == "推奨"])
-    section("観察", [f for f in findings if f["class"] == "観察"])
-    section("不要（記録）", [f for f in findings if f["class"] == "不要"])
+    section("推奨", [f for f in findings if base_cls(f["class"]) == "推奨"])
+    section("観察", [f for f in findings if base_cls(f["class"]) == "観察"])
+    section("不要（記録）", [f for f in findings if base_cls(f["class"]) == "不要"])
     if drift:
         lines.append("## 更新遅れ（Homebrew drift — CVEではなく版差）")
         for d in drift:
@@ -782,12 +844,14 @@ def render_alert(new_alerts, run_ts, briefing_path):
 
 
 # ---------------------------------------------------------------- paste pack
-def build_paste_pack(briefing_path, cfg, out_path):
+def build_paste_pack(briefing_path, cfg, out_path, anonymize_body=False):
     prompt_path = os.path.join(HERE, "PROMPT.md")
     prompt = open(prompt_path, encoding="utf-8") if os.path.exists(prompt_path) else io.StringIO(
         "(PROMPT.mdが見つかりません。それでも以下のブリーフィングの事実のみで説明してください)\n")
     with open(briefing_path, encoding="utf-8") as f:
         body = f.read()
+    if anonymize_body:
+        body = anonymize(body, cfg, None)
     pack = prompt.read() + "\n\n---\n\n# 環境ブリーフィング（機械生成・事実のみ）\n\n" + body
     atomic_write(out_path, pack)
     return out_path
@@ -904,7 +968,8 @@ def main(argv=None):
     sub.add_parser("init", help="create config.json from the example", parents=[common])
     p_paste = sub.add_parser("paste", help="build a single-file pack for any LLM",
                              parents=[common])
-    p_paste.add_argument("--anonymize", action="store_true", default=True)
+    p_paste.add_argument("--no-anonymize", dest="anonymize", action="store_false", default=True,
+                         help="keep hostnames/IPs (default: anonymized)")
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     if args.cmd == "run":
@@ -920,7 +985,8 @@ def main(argv=None):
             print("no briefing yet — run `secbrief.py run` first", file=sys.stderr)
             return 1
         out = os.path.join(out_dir, "secbrief-paste.md")
-        print(build_paste_pack(bpath, cfg, out))
+        print(build_paste_pack(bpath, cfg, out,
+                               anonymize_body=getattr(args, "anonymize", True)))
         return 0
     return 1
 

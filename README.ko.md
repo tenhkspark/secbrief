@@ -50,7 +50,7 @@ python3 secbrief.py doctor           # 스캐너가 살아 있는가? 마지막 
 
 ## 두 가지 사용법
 
-- **루트 A (LLM이 설명):** cron으로 secbrief를 돌립니다. 경보 파일이 갱신되면 `briefing.md`를 열거나 `python3 secbrief.py paste`로 PROMPT.md+브리핑 1개 파일을 만들어 임의의 LLM 채팅에 붙여 넣어 쉬운 설명과 우선순위가 붙은 계획을 내게 합니다.
+- **루트 A (LLM이 설명):** cron으로 secbrief를 돌립니다. 경보 파일이 갱신되면 `briefing.md`를 열거나 `python3 secbrief.py paste`로 PROMPT.md+브리핑 1개 파일을 만들어(기본은 익명화, 호스트명/IP를 남기려면 `--no-anonymize`) 임의의 LLM 채팅에 붙여 넣어 쉬운 설명과 우선순위가 붙은 계획을 내게 합니다.
 - **루트 B (에이전트가 유지보수):** 코딩 에이전트에게 `AGENTS.md`를 넘깁니다. 설치 · 스케줄 · 생사 확인 · 패치 커맨드 초안 작성이 가능합니다. 그래도 무인 패치 적용은 하지 않습니다 — 당신이 "해줘"라고 말하고 직접 실행합니다.
 
 ## 스케줄링

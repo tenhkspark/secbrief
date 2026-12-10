@@ -75,7 +75,8 @@ installed version, fix version, KEV flag — with a link to the advisory.
 
 - **Route A (LLM explains):** run secbrief on cron; when the alert file gains
   content, open `briefing.md` — or `python3 secbrief.py paste` to build a
-  single file (PROMPT.md + briefing) to drop into any LLM chat for a plain
+  single file (PROMPT.md + briefing; anonymized by default —
+  `--no-anonymize` keeps hostnames/IPs) to drop into any LLM chat for a plain
   language explanation and a prioritized plan.
 - **Route B (agent maintains):** hand your coding agent `AGENTS.md`; it can
   install, schedule, verify health, and prepare patch commands. It still never

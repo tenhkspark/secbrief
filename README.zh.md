@@ -50,7 +50,7 @@ python3 secbrief.py doctor           # 扫描器还活着吗？上次成功是�
 
 ## 两种用法
 
-- **路线A（由LLM解释）：** 用cron运行secbrief。警报文件更新后，打开`briefing.md`——或者用`python3 secbrief.py paste`生成包含PROMPT.md＋简报的单个文件，粘进任意LLM对话，让它给出通俗解释和按优先级排列的计划。
+- **路线A（由LLM解释）：** 用cron运行secbrief。警报文件更新后，打开`briefing.md`——或者用`python3 secbrief.py paste`生成包含PROMPT.md＋简报的单个文件（默认匿名化；`--no-anonymize`保留主机名/IP），粘进任意LLM对话，让它给出通俗解释和按优先级排列的计划。
 - **路线B（由代理维护）：** 把`AGENTS.md`交给你的编码代理。它可以安装、排程、验证健康状态、起草补丁命令。它仍然不会无人值守地应用补丁——你说"做吧"，然后自己执行。
 
 ## 排程

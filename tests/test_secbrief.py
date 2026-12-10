@@ -2,11 +2,14 @@
 # -*- coding: utf-8 -*-
 """Offline fixture tests for secbrief. No network access.
 
-Run: python3 -m unittest tests.test_secbrief -v
+Run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+(`-m unittest tests.test_secbrief` fails because tests/ has no __init__.py)
 """
 import json
 import os
 import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -179,6 +182,129 @@ class TestAnonymize(unittest.TestCase):
         self.assertNotIn("myhost", text)
         self.assertNotIn("192.0.2.10", text)
         self.assertNotIn("/Users/me", text)
+
+
+class TestRegressionFixes(unittest.TestCase):
+    """Pins from the 2026-12-10 audit: each used to fail."""
+
+    def _detail(self, vid="X", pkg="a", eco="PyPI", fixed="1.1", aliases=None):
+        return fake_detail(vid, pkg, eco, fixed=fixed, aliases=aliases or [])
+
+    def test_cap_counts_real_fetches_only(self):
+        cfg = dict(secbrief.DEFAULT_CONFIG)
+        cfg["max_detail_fetch"] = 150
+        inv = {"pypi": [{"name": "a", "version": "1", "ecosystem": "PyPI"}],
+               "brew": {}, "deb_hosts": {}, "errors": []}
+        calls = {"fetch": 0}
+        details = {"src": self._detail()}
+
+        def fd(vid, c):
+            calls["fetch"] += 1
+            return details["src"], calls["fetch"] > 1  # 2nd call = cache hit
+
+        with mock.patch.object(secbrief, "osv_querybatch",
+                               lambda qs, c: [{"vulns": [{"id": "X"}]} for _ in qs]):
+            f, d, cov = secbrief.match_inventory(inv, cfg, set(), fd)
+            f2, d2, cov2 = secbrief.match_inventory(inv, cfg, set(), fd)
+        self.assertEqual((cov["advisories_fetched"], cov["cache_hits"]), (1, 0))
+        # second pass: served from cache — no new fetches, one cache hit
+        self.assertEqual((cov2["advisories_fetched"], cov2["cache_hits"]), (0, 1))
+
+    def test_kev_matches_any_alias(self):
+        cfg = dict(secbrief.DEFAULT_CONFIG)
+        inv = {"pypi": [{"name": "a", "version": "1", "ecosystem": "PyPI"}],
+               "brew": {}, "deb_hosts": {}, "errors": []}
+        det = self._detail(aliases=["CVE-2026-1111", "CVE-2026-2222"])
+        with mock.patch.object(secbrief, "osv_querybatch",
+                               lambda qs, c: [{"vulns": [{"id": "GHSA-x"}]} for _ in qs]):
+            f, d, cov = secbrief.match_inventory(inv, cfg, {"CVE-2026-2222"},
+                                                 lambda vid, c: (det, False))
+        self.assertEqual(len(f), 1)
+        self.assertTrue(f[0]["kev"])  # was False: only the first alias was checked
+
+    def test_accepted_recommended_row_is_rendered(self):
+        cfg = dict(secbrief.DEFAULT_CONFIG)
+        cfg["unmonitored_surfaces"] = ["x"]
+        f = [{"fingerprint": "fp", "class": "推奨（accepted）", "reason": "r",
+              "ecosystem": "PyPI", "host": "local", "package": "aiohttp",
+              "installed_version": "3.13.5", "advisory_id": "GHSA-a", "cve": None,
+              "fix": "3.14.4", "kev": False, "severity": "未取得", "summary": "",
+              "source_url": "u"}]
+        txt = secbrief.render_briefing(f, [], {"queries": 1, "advisories_fetched": 1,
+                                               "cache_hits": 0, "deferred": 0,
+                                               "gate_dropped": 0, "clean_packages": 1},
+                                       {"pypi": [1], "brew": {}, "deb_hosts": {}}, cfg,
+                                       [], "T", False)
+        self.assertIn("aiohttp", txt)
+        self.assertIn("推奨（accepted）", txt)
+
+    def test_paste_anonymizes_by_default(self):
+        cfg = dict(secbrief.DEFAULT_CONFIG)
+        cfg["deb_hosts"] = [{"name": "myhost", "user": "me"}]
+        b = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+        b.write("# briefing\nmyhost 192.0.2.10 /Users/me/x\n")
+        b.close()
+        out = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+        out.close()
+        secbrief.build_paste_pack(b.name, cfg, out.name, anonymize_body=True)
+        txt = open(out.name, encoding="utf-8").read()
+        self.assertNotIn("myhost", txt)
+        self.assertNotIn("192.0.2.10", txt)
+
+    def test_brew_multiversion_picks_newest(self):
+        with mock.patch.object(secbrief, "run",
+                               lambda cmd, timeout=120: (0, "python@3.14 3.14.0 3.14.1\n", "")):
+            self.assertEqual(secbrief.inv_brew(["python@3.14"], brew="/opt/homebrew/bin/brew"),
+                             {"python@3.14": "3.14.1"})
+
+    def test_release_match_with_lts_suffix(self):
+        d = {"id": "UBUNTU-CVE-x", "affected": [
+            {"package": {"name": "libfoo", "ecosystem": "Ubuntu:22.04:LTS"},
+             "ranges": [{"events": [{"fixed": "2.0-1ubuntu1.1"}]}]},
+            {"package": {"name": "libfoo", "ecosystem": "Ubuntu:24.04:LTS"},
+             "ranges": [{"events": [{"fixed": "2.0-1ubuntu1.4"}]}]}]}
+        self.assertEqual(secbrief.advisory_fix_version(d, "libfoo", "24.04"),
+                         "2.0-1ubuntu1.4")
+
+    def test_apt_failure_raises_instead_of_empty_upgradable(self):
+        def fake(cmd, timeout=120):
+            s = " ".join(cmd)
+            if "dpkg-query" in s:
+                return 0, "curl\t1.0\tcurl\n", ""
+            if "VERSION_ID" in s:
+                return 0, "24.04\n", ""
+            if "echo \"$ID\"" in s:
+                return 0, "ubuntu\n", ""
+            if "apt-get -s upgrade" in s:
+                return 100, "", "E: Could not get lock"
+            return 0, "", ""
+
+        with mock.patch.object(secbrief, "run", fake):
+            with self.assertRaises(RuntimeError):
+                secbrief.inv_deb_host({"name": "h1"})
+
+    def test_cache_ttl_refetches_stale_detail(self):
+        cfg = dict(secbrief.DEFAULT_CONFIG)
+        tmp = tempfile.mkdtemp()
+        cfg["cache_dir"] = tmp
+        cpath = os.path.join(tmp, "osv", "X.json")
+        os.makedirs(os.path.dirname(cpath))
+        with open(cpath, "w", encoding="utf-8") as f:
+            json.dump({"id": "X"}, f)
+        old = time.time() - 30 * 86400
+        os.utime(cpath, (old, old))
+        seen = {"n": 0}
+
+        def fake_fetch(url, timeout=30):
+            seen["n"] += 1
+            return {"id": "X", "fresh": True}
+
+        with mock.patch.object(secbrief, "fetch_json", fake_fetch):
+            secbrief.osv_vuln_detail("X", cfg)
+            self.assertEqual(seen["n"], 1)          # stale -> refetched
+            d, cached = secbrief.osv_vuln_detail("X", cfg)
+            self.assertTrue(cached)
+            self.assertEqual(seen["n"], 1)          # fresh -> cached
 
 
 class TestAptSimAndEcoFix(unittest.TestCase):

@@ -2,6 +2,8 @@
   "_comment": "Copy to config.json and edit. All paths accept ~. No secrets belong here.",
   "state_dir": "~/.secbrief/state",
   "cache_dir": "~/.secbrief/cache",
+  "cache_ttl_days": 7,
+  "_cache_ttl_comment": "OSV advisory details older than this are re-fetched (advisories gain fixed versions and KEV aliases over time).",
   "alert_file": "~/.secbrief/alerts/SECBRIEF-ALERT.md",
   "output_dir": "~/.secbrief/briefings",
   "python_envs": [],
