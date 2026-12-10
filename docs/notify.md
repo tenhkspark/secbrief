@@ -1,5 +1,7 @@
 # Notifying a human
 
+**English** | [한국어](notify.ko.md) | [中文](notify.zh.md) | [日本語](notify.ja.md)
+
 secbrief does not send messages itself. It appends to
 `alerts/SECBRIEF-ALERT.md` and prints a summary to stdout. To get a
 notification, run a small watcher from cron or launchd that checks the file and
@@ -53,6 +55,35 @@ not add content:
 ```bash
 [ "$(stat -f %m ~/.secbrief/alerts/SECBRIEF-ALERT.md)" -gt "$LAST_SEEN" ] && notify.sh
 ```
+
+## For an AI agent
+
+If the owner asks you to set up secbrief notifications, do this in order:
+
+1. Ask which channel they already read (desktop, phone, email, chat). Do not
+   create accounts or sign up for services without approval.
+2. Copy `notify.example.sh` to a private path outside the repository (for
+   example `~/.secbrief/notify.sh`). Never commit a real topic, address or
+   token.
+3. Put the channel value in the environment of the scheduled job (cron or
+   launchd) or in a private env file with mode 600. `config.json` is for
+   secbrief's inventory only; no secrets belong there.
+4. Install the schedule: cron every five minutes, or launchd with
+   `StartInterval` 300. Record the exact commands to pause and resume it.
+5. Test with a temporary file so the real alert file is not touched:
+   `printf 'test\n' > /tmp/secbrief-test-alert` and
+   `SECBRIEF_ALERT=/tmp/secbrief-test-alert SECBRIEF_NOTIFY_STATE=/tmp/secbrief-test-state sh ~/.secbrief/notify.sh`.
+   Confirm the message arrived, then delete the temporary files.
+6. Keep the default (summary only). Enable `SECBRIEF_NOTIFY_FULL=1` only for a
+   self-hosted service or the owner's own mailbox.
+7. Set up the death check separately: a weekly `doctor` run, plus an alert when
+   the briefing mtime exceeds 2× the interval. Do not make the same notifier the
+   only path for both.
+8. Report what you changed, the channel used, and the exact pause/resume
+   commands.
+
+The alert file contains hostnames and IPs; moving it off the machine is the
+owner's decision (AGENTS.md).
 
 ## The check that matters
 
