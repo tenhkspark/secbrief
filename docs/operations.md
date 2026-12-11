@@ -21,8 +21,9 @@ The scheduler must call `secbrief.py run` (no `--baseline`).
   and the alert file age. A fresh briefing mtime older than 2× the interval
   means the scheduler is dead — fix the scheduler, not the state.
 - A `点検失敗（degraded）` alert means a source or engine failed and **the
-  watermark did not advance**. Diagnose the error lines in the briefing header
-  (e.g. ssh host down, OSV timeout), fix, re-run. Do not clear the alert by
+  watermark did not advance**. The alert body lists up to five reasons, one
+  flattened line each; the briefing header carries the full list (e.g. ssh host
+  down, OSV timeout). Fix the cause and re-run. Do not clear the alert by
   hand; the next full-success run replaces it in the timeline.
 
 ## Reading a run

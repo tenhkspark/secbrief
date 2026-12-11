@@ -66,8 +66,8 @@ installed version, fix version, KEV flag — with a link to the advisory.
    explain-to-the-owner step) tells any LLM the same.
 4. **Watermark advances only on full success.** A failed fetch that advanced
    the diff state would hide future CVEs forever; a degraded run instead
-   raises a `点検失敗` alert. A scanner that dies silently looks like safety;
-   this one refuses to.
+   raises a `点検失敗` alert that lists the first errors. A scanner that dies
+   silently looks like safety; this one refuses to.
 5. **First run is a baseline.** You start with a clean slate, not 200 alerts.
 6. **"No input path" is never machine-decided.** Only you can add an
    `ignore_overrides` entry. (The machine *can* prove the two mechanical cases:
