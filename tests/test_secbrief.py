@@ -339,5 +339,48 @@ class TestAptSimAndEcoFix(unittest.TestCase):
         self.assertEqual(cls, "推奨")
 
 
+class TestAlertRendering(unittest.TestCase):
+    """Every alert block must carry a body; a degraded run has no findings of
+    its own, so it needs a dedicated row (2026-12-10: four blank blocks shipped)."""
+
+    @staticmethod
+    def degraded(details):
+        return {"class": "点検失敗（degraded）", "package": "secbrief",
+                "installed_version": secbrief.VERSION, "fix": "-", "advisory_id": "-",
+                "kev": False, "host": "local", "source_url": "/tmp/briefing.md",
+                "details": details}
+
+    def test_degraded_alert_names_the_failure_and_the_reason(self):
+        txt = secbrief.render_alert(
+            [self.degraded(["osv[PyPI]: timeout", "deb[host-a]: ssh exited 255"])],
+            "T", "/tmp/briefing.md")
+        body = txt.split("全文:")[0].split("\n", 2)[2]
+        self.assertIn("点検失敗（degraded）", txt)
+        self.assertTrue(body.strip(), "degraded alert body must not be empty")
+        self.assertIn("osv[PyPI]: timeout", txt)
+        self.assertIn("deb[host-a]: ssh exited 255", txt)
+
+    def test_degraded_alert_renders_even_without_detail(self):
+        txt = secbrief.render_alert([self.degraded([])], "T", "/tmp/briefing.md")
+        self.assertIn("点検失敗（degraded）", txt)
+        self.assertIn("watermark", txt)
+
+    def test_degraded_alert_caps_reasons_and_flattens_lines(self):
+        txt = secbrief.render_alert(
+            [self.degraded(["multi\nline\nerror"] + [f"err {i}" for i in range(7)])],
+            "T", "/tmp/briefing.md")
+        self.assertIn("理由: multi line error", txt)   # newlines must not split a row
+        self.assertEqual(txt.count("  - 理由: "), 6)   # 5 reasons + 1 "…ほか N 件"
+        self.assertIn("ほか 3 件", txt)
+
+    def test_normal_alert_still_renders_a_finding(self):
+        f = {"class": "推奨", "package": "ujson", "installed_version": "5.11.0",
+             "fix": "5.13.0", "advisory_id": "PYSEC-2026-2294", "kev": False,
+             "host": "local", "source_url": "https://osv.dev/vulnerability/PYSEC-2026-2294"}
+        txt = secbrief.render_alert([f], "T", "/tmp/briefing.md")
+        self.assertIn("- [推奨] ujson 5.11.0 → fix: 5.13.0 | PYSEC-2026-2294 | local", txt)
+        self.assertIn("全文: /tmp/briefing.md", txt)
+
+
 if __name__ == "__main__":
     unittest.main()

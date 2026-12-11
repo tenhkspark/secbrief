@@ -819,8 +819,26 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
     return "\n".join(lines) + "\n"
 
 
+def _alert_line(text, limit=200):
+    """One physical line per alert row: errors and paths can be multi-line."""
+    flat = " ".join(str(text).split())
+    return flat if len(flat) <= limit else flat[:limit] + "…"
+
+
 def render_alert(new_alerts, run_ts, briefing_path):
     lines = [f"## secbrief alert — {run_ts}", ""]
+    # A degraded run carries no findings, so it needs its own row: rendering only
+    # 要対応/推奨 posted a header with an empty body, and "the scan failed" reached
+    # the operator as a blank message (2026-12-10, four such blocks).
+    for f in [f for f in new_alerts if str(f.get("class", "")).startswith("点検失敗")]:
+        lines.append(f"- [{f['class']}] {f['package']} {f['installed_version']} "
+                     f"— 収集が失敗し、watermark は進んでいません | {f['host']}")
+        details = f.get("details") or []
+        for d in details[:5]:
+            lines.append(f"  - 理由: {_alert_line(d)}")
+        if len(details) > 5:
+            lines.append(f"  - 理由: …ほか {len(details) - 5} 件（全文を参照）")
+        lines.append(f"  - {f['source_url']}")
     must = [f for f in new_alerts if f["class"].startswith("要対応")]
     rec = [f for f in new_alerts if f["class"] == "推奨"]
     for f in sorted(must, key=lambda x: (x["class"] != "要対応", x["package"])):
@@ -903,7 +921,8 @@ def cmd_run(cfg, baseline=False, as_anon=False):
         # degraded: state NOT advanced; alert so silence can't fake safety
         alert = render_alert([{"class": "点検失敗（degraded）", "package": "secbrief",
                                "installed_version": VERSION, "fix": "-", "advisory_id": "-",
-                               "kev": False, "host": "local", "source_url": bpath}],
+                               "kev": False, "host": "local", "source_url": bpath,
+                               "details": list(errors)}],
                              run_ts, bpath)
         apath = os.path.expanduser(cfg["alert_file"])
         os.makedirs(os.path.dirname(apath), exist_ok=True)

@@ -19,6 +19,14 @@ All notable changes to secbrief are recorded here. Versions are
   Permission pitfall, alert forwarding, KEV/`accepted` policy).
 - `.gitignore`: ignore `.worktrees/` so local worktrees never enter a commit.
 
+### Fixed
+
+- **A degraded run posted an empty alert.** `render_alert` only rendered
+  `要対応*` and `推奨` rows, so the `点検失敗（degraded）` row was dropped and the
+  appended block carried nothing but the header and the briefing pointer — the
+  one alert that says "the scan failed" arrived blank. It now prints the row
+  plus up to five one-line reasons (`errors`), with newlines flattened.
+
 ## v0.1.1 — 2026-12-10
 
 Fixes from an audit of v0.1.0. No new data sources: still the same three
