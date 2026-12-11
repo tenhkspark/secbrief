@@ -11,7 +11,8 @@ python3 secbrief.py run --baseline   # no alerts on the first run
 ```
 
 Then schedule (docs/scheduling.md): launchd on macOS, cron on Linux. Default
-interval 6h. The scheduler must call `secbrief.py run` (no `--baseline`).
+interval 6h; the reference deployment runs one daily run at 05:00 (see below).
+The scheduler must call `secbrief.py run` (no `--baseline`).
 
 ## Verification after any change
 
@@ -49,3 +50,30 @@ owner asks to execute a fix, produce the commands and wait for approval
 - Do not add new data sources, code execution steps, or outbound calls beyond
   the three feeds without the owner's explicit sign-off (this repo's core
   promise is: three official free feeds, deterministic matching, no surprises).
+
+## Reference deployment
+
+This repository's own installation runs on macOS, scans four Ubuntu hosts over
+SSH, and also scans the local Python environments.
+
+- Cadence: one run per day at 05:00 HKT (`StartCalendarInterval` Hour 5 Minute
+  0). With a single daily run, a briefing up to ~24h old is on schedule;
+  `doctor`'s 2× interval means 48h.
+- Interpreter: the launchd job runs the system `/usr/bin/python3` (3.9). A 3.12
+  venv is used for manual runs; `python_envs` lists both, so the briefing's
+  `pypi=` count covers both package sets. When adding or removing an interpreter,
+  update `python_envs` and compare the `pypi=` count before and after.
+- Coverage: the briefing header prints `deb_hosts=[...]` and `pypi=N pkgs`. A host
+  missing from `deb_hosts` was not collected — its absence is not "clean".
+- Alert delivery: secbrief only writes `alerts/SECBRIEF-ALERT.md`. A separate
+  watcher forwards new blocks to the operator's chat channel (Matrix/Element in
+  the reference deployment; ntfy, email and webhooks also work — see
+  `docs/notify.md`). The token, room ID and endpoint stay outside the repository.
+- Suppression: an `accepted` entry needs a reason. A KEV finding cannot be
+  accepted by design; use `ignore_overrides` only with the owner's written
+  reasoning. Never edit `state/state.json` to silence a finding.
+- Fix versions: a PyPI `fix:` value may name a release the package never
+  published. Verify `https://pypi.org/pypi/<pkg>/json` before recommending an
+  upgrade; if the version is absent, treat it as no fix.
+- The default 6h cadence in the quickstart is for new installs; this deployment
+  chose one daily run to keep the alert stream quiet.

@@ -4,6 +4,25 @@ Default cadence: every 6 hours. 12/24h also work; nothing in secbrief assumes
 a particular interval. `doctor` uses the briefing file's age against 2× your
 interval to detect a dead scheduler.
 
+## Reference deployment (this project)
+
+One run per day at 05:00 HKT. In the plist:
+
+```xml
+<key>StartCalendarInterval</key>
+<array><dict><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict></array>
+```
+
+With a single daily run, a briefing up to ~24h old is on schedule; `doctor`'s
+2× interval means 48h. The job runs `/usr/bin/python3` (stdlib only). A 3.12
+venv is used for manual runs; `python_envs` lists both, so the scan covers both
+package sets.
+
+On macOS, keep the launchd job on a Python that has Local Network permission: a
+Homebrew Python 3.12 under launchd can reach the internet but not LAN hosts
+(`No route to host`) while the same binary from a shell works. Test
+`ssh <lan-host>` from the job before switching.
+
 ## macOS (launchd)
 
 Save as `~/Library/LaunchAgents/com.secbrief.run.plist` (replace `/path/to/secbrief`
@@ -41,7 +60,9 @@ launchctl kickstart gui/$(id -u)/com.secbrief.run   # test-fire once
 ```
 
 After editing the plist, reload it: `launchctl bootout gui/$(id -u)/com.secbrief.run`,
-then bootstrap again.
+then bootstrap again. Inside a supervised agent gateway those two can be refused;
+`launchctl unload <plist>` → edit → `launchctl load <plist>` works, or run the
+reload from a separate shell.
 
 ## Linux (cron)
 

@@ -12,6 +12,13 @@ All notable changes to secbrief are recorded here. Versions are
   watcher that sends only a line count by default, with the full alert body as
   an opt-in.
 
+### Changed
+
+- `docs/operations.md` and `docs/scheduling.md`: reference-deployment notes
+  (daily 05:00, multi-interpreter `python_envs`, the macOS Local Network
+  Permission pitfall, alert forwarding, KEV/`accepted` policy).
+- `.gitignore`: ignore `.worktrees/` so local worktrees never enter a commit.
+
 ## v0.1.1 — 2026-12-10
 
 Fixes from an audit of v0.1.0. No new data sources: still the same three

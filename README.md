@@ -86,9 +86,11 @@ installed version, fix version, KEV flag — with a link to the advisory.
 
 ## Scheduling
 
-Every 6 hours is a good default (12/24h also fine). Example launchd plist and
-cron line are in `docs/scheduling.md`. Health check: `secbrief.py doctor` — if
-the briefing file's mtime is older than twice your interval, the job is dead.
+Every 6 hours is a good default (12/24h also fine); the reference deployment
+runs one daily run at 05:00. Example launchd plist and cron line are in
+`docs/scheduling.md`; deployment notes are in `docs/operations.md`. Health
+check: `secbrief.py doctor` — if the briefing file's mtime is older than twice
+your interval, the job is dead.
 
 ## Honest limitations
 

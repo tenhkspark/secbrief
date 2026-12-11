@@ -57,7 +57,7 @@ python3 secbrief.py doctor           # スキャナは生きているか？ 最�
 
 ## スケジューリング
 
-6時間ごとが良い既定値（12/24時間でも動く）。launchdのplistとcron行の例は`docs/scheduling.md`にある。死活確認は`secbrief.py doctor`——ブリーフィングのmtimeが周期の2倍より古ければ、ジョブが死んでいる。
+6時間ごとが良い既定値（12/24時間でも動く）。参照用の配備は毎日05:00に1回。launchdのplistとcron行の例は`docs/scheduling.md`、運用の実例は`docs/operations.md`にある。死活確認は`secbrief.py doctor`——ブリーフィングのmtimeが周期の2倍より古ければ、ジョブが死んでいる。
 
 ## 正直な限界
 
