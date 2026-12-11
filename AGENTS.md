@@ -29,7 +29,10 @@ mtime older than 2× the interval means the scheduler is dead.
 
 - Setup, verification, reading a run, explaining to the owner, changing the
   deployment: `docs/operations.md`
-- Scheduling (launchd / cron, default 6h): `docs/scheduling.md`
+- Scheduling (launchd / cron; default 6h, reference deployment daily 05:00):
+  `docs/scheduling.md`
+- Reference deployment details (cadence, interpreters, alert forwarding):
+  `docs/operations.md`
 - Notifications: channel choices and the agent setup steps: `docs/notify.md`
   (also `.ja.md`, `.zh.md`, `.ko.md`)
 - Publishing: `docs/publishing.md`
