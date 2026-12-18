@@ -818,8 +818,10 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first, detai
         rec = [f for f in findings if base_cls(f["class"]) == "推奨"]
         obs = [f for f in findings if base_cls(f["class"]) == "観察"]
         lines.append("## 詳細")
-        lines.append(f"- 推奨: {len(rec)}件 → briefing-recommend.md")
-        lines.append(f"- 観察: {len(obs)}件 → briefing-observe.md")
+        if rec:
+            lines.append(f"- 推奨: {len(rec)}件 → briefing-recommend.md")
+        if obs:
+            lines.append(f"- 観察: {len(obs)}件 → briefing-observe.md")
     if drift:
         lines.append("## 更新遅れ（Homebrew drift — CVEではなく版差）")
         for d in drift:
