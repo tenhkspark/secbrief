@@ -14,6 +14,14 @@ All notable changes to secbrief are recorded here. Versions are
 
 ### Changed
 
+- **`briefing.md` now holds only 要対応** (plus the coverage header): the
+  long `推奨` and `観察` lists go to `briefing-recommend.md` and
+  `briefing-observe.md` next to it, linked from a `## 詳細` section. The
+  single-file layout (推奨/観察 inside `briefing.md`) is still what
+  `render_briefing(..., details_dir=None)` produces for callers that pass no
+  directory; `run` passes its output dir so real runs split.
+- README (en/ja/zh/ko) scheduling section: the code and `output_dir` are
+  separate, and where the split files are written.
 - `docs/operations.md` and `docs/scheduling.md`: reference-deployment notes
   (daily 05:00, multi-interpreter `python_envs`, the macOS Local Network
   Permission pitfall, alert forwarding, KEV/`accepted` policy).
@@ -21,6 +29,11 @@ All notable changes to secbrief are recorded here. Versions are
 
 ### Fixed
 
+- **`inv_pip` inherited `PYTHONPATH`/`PYTHONHOME`.** `pip list` ran with the
+  parent's environment, so a shell wrapper that set `PYTHONPATH` made one
+  interpreter's inventory include another's editable installs (an editable
+  `hermes-agent 0.0.0` appeared with 30+ advisories). The child env now drops
+  both variables.
 - **A degraded run posted an empty alert.** `render_alert` only rendered
   `要対応*` and `推奨` rows, so the `点検失敗（degraded）` row was dropped and the
   appended block carried nothing but the header and the briefing pointer — the
