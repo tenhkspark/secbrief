@@ -57,7 +57,7 @@ python3 secbrief.py doctor           # 扫描器还活着吗？上次成功是�
 
 ## 排程
 
-每6小时是良好的默认值（12/24小时也可以）；参考部署每天05:00运行一次。launchd的plist和cron行的例子在`docs/scheduling.md`，部署实例见`docs/operations.md`。健康检查用`secbrief.py doctor`——如果简报文件的mtime超过你的周期两倍，说明调度任务已经死亡。
+每6小时是良好的默认值（12/24小时也可以）；参考部署每天05:00运行一次。launchd的plist和cron行的例子在`docs/scheduling.md`，部署实例见`docs/operations.md`。健康检查用`secbrief.py doctor`——如果简报文件的mtime超过你的周期两倍，说明调度任务已经死亡。代码和输出目录（`output_dir`）是分开的：代码放在哪里都行，在`config.json`里把`output_dir`指向输出目录。`briefing.md`只保留要対応；较长的推奨和観察放在旁边的`briefing-recommend.md`和`briefing-observe.md`。
 
 ## 诚实的局限
 

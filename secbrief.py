@@ -742,8 +742,12 @@ def _group_deb_rows(items):
     return rows
 
 
-def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
-    """Render briefing.md. Every finding line passes the output gate already."""
+def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first, details_dir=None):
+    """Render briefing.md. Every finding line passes the output gate already.
+
+    details_dir=None keeps the single-file layout (推奨/観察 inside briefing.md).
+    details_dir=<dir> splits: 推奨 -> briefing-recommend.md, 観察 -> briefing-observe.md
+    beside briefing.md; the main file keeps 要対応 plus a `## 詳細` link section."""
     lines = [f"# secbrief briefing — {run_ts}", ""]
     # doctor / coverage header
     lines.append("## coverage / doctor")
@@ -806,9 +810,16 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
         return c.replace("（accepted）", "")
 
     section("要対応", [f for f in findings if f["class"].startswith("要対応")])
-    section("推奨", [f for f in findings if base_cls(f["class"]) == "推奨"])
-    section("観察", [f for f in findings if base_cls(f["class"]) == "観察"])
-    section("不要（記録）", [f for f in findings if base_cls(f["class"]) == "不要"])
+    if details_dir is None:
+        section("推奨", [f for f in findings if base_cls(f["class"]) == "推奨"])
+        section("観察", [f for f in findings if base_cls(f["class"]) == "観察"])
+        section("不要（記録）", [f for f in findings if base_cls(f["class"]) == "不要"])
+    else:
+        rec = [f for f in findings if base_cls(f["class"]) == "推奨"]
+        obs = [f for f in findings if base_cls(f["class"]) == "観察"]
+        lines.append("## 詳細")
+        lines.append(f"- 推奨: {len(rec)}件 → briefing-recommend.md")
+        lines.append(f"- 観察: {len(obs)}件 → briefing-observe.md")
     if drift:
         lines.append("## 更新遅れ（Homebrew drift — CVEではなく版差）")
         for d in drift:
@@ -816,6 +827,23 @@ def render_briefing(findings, drift, cov, inv, cfg, errors, run_ts, first):
         lines.append("")
     if cov.get("gate_dropped"):
         lines.append(f"> 出力ゲートにより {cov['gate_dropped']} 行を破棄（検証不能な行は表示しない）")
+    if details_dir is not None:
+        def detail(title, items, fname):
+            if not items:
+                return
+            d = [f"# secbrief {title} — {run_ts}", ""]
+            deb = [f for f in items if f.get("ecosystem", "").startswith("deb:")]
+            other = [f for f in items if not f.get("ecosystem", "").startswith("deb:")]
+            d.append(f"## {title}")
+            if deb:
+                d.extend(_group_deb_rows(deb))
+                d.append("")
+            for f in sorted(other, key=lambda x: (not x.get("kev"), x["package"])):
+                d.append(render_one(f))
+            d.append("")
+            atomic_write(os.path.join(details_dir, fname), "\n".join(d) + "\n")
+        detail("推奨", rec, "briefing-recommend.md")
+        detail("観察", obs, "briefing-observe.md")
     return "\n".join(lines) + "\n"
 
 
@@ -896,13 +924,13 @@ def cmd_run(cfg, baseline=False, as_anon=False):
     new_alerts, changed, unchanged, first_run = diff_findings(all_show, state, cfg, kev_ids)
 
     engines_ok = not errors and kev_ok
+    out_dir = os.path.expanduser(cfg["output_dir"])
+    os.makedirs(out_dir, exist_ok=True)
     briefing = render_briefing(all_show, drift, cov, inv, cfg, errors, run_ts,
-                               first or first_run)
+                               first or first_run, details_dir=out_dir)
     if as_anon:
         briefing = anonymize(briefing, cfg, inv)
 
-    out_dir = os.path.expanduser(cfg["output_dir"])
-    os.makedirs(out_dir, exist_ok=True)
     bpath = os.path.join(out_dir, "briefing.md")
     atomic_write(bpath, briefing)
 

@@ -57,7 +57,7 @@ python3 secbrief.py doctor           # 스캐너가 살아 있는가? 마지막 
 
 ## 스케줄링
 
-6시간마다가 좋은 기본값 (12/24시간도 가능). 참조 배포는 매일 05:00에 한 번 실행합니다. launchd plist와 cron 행의 예는 `docs/scheduling.md`, 배포 예시는 `docs/operations.md`에 있습니다. 생사 확인은 `secbrief.py doctor` — 브리핑의 mtime이 주기의 2배보다 오래되면 작업이 죽은 것입니다.
+6시간마다가 좋은 기본값 (12/24시간도 가능). 참조 배포는 매일 05:00에 한 번 실행합니다. launchd plist와 cron 행의 예는 `docs/scheduling.md`, 배포 예시는 `docs/operations.md`에 있습니다. 생사 확인은 `secbrief.py doctor` — 브리핑의 mtime이 주기의 2배보다 오래되면 작업이 죽은 것입니다. 코드와 출력 디렉터리(`output_dir`)는 별개입니다: 코드는 어디에 두어도 되고, `config.json`의 `output_dir`을 출력 디렉터리로 지정하세요. `briefing.md`에는 要対応만 남고, 긴 推奨・観察은 옆의 `briefing-recommend.md`・`briefing-observe.md`에 나옵니다.
 
 ## 정직한 한계
 

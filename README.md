@@ -90,7 +90,11 @@ Every 6 hours is a good default (12/24h also fine); the reference deployment
 runs one daily run at 05:00. Example launchd plist and cron line are in
 `docs/scheduling.md`; deployment notes are in `docs/operations.md`. Health
 check: `secbrief.py doctor` — if the briefing file's mtime is older than twice
-your interval, the job is dead.
+your interval, the job is dead. The code you run and the `output_dir` the
+briefing is written to are separate: install the code wherever you like, and
+point `config.json` at your output directory. `briefing.md` keeps `要対応`; the
+long `推奨` and `観察` lists go in `briefing-recommend.md` and
+`briefing-observe.md` next to it.
 
 ## Honest limitations
 

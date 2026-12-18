@@ -382,5 +382,54 @@ class TestAlertRendering(unittest.TestCase):
         self.assertIn("全文: /tmp/briefing.md", txt)
 
 
+class TestBriefingSplit(unittest.TestCase):
+    """details_dir splits 推奨/観察 into their own files; 要対応 stays in briefing.md."""
+
+    def _finding(self, cls, pkg, advis, cve):
+        return {"fingerprint": "fp" + pkg, "class": cls, "reason": "r",
+                "ecosystem": "PyPI", "host": "local", "package": pkg,
+                "installed_version": "1.0", "advisory_id": advis, "cve": cve,
+                "fix": "1.1", "kev": False, "severity": "未取得", "summary": "",
+                "source_url": "u"}
+
+    def _render(self, d):
+        f = [self._finding("要対応", "badpkg", "ADV-1", "CVE-2026-1"),
+             self._finding("推奨", "recpkg", "ADV-2", None),
+             self._finding("観察", "obspkg", "ADV-3", None)]
+        cov = {"queries": 1, "advisories_fetched": 1, "cache_hits": 0, "deferred": 0,
+               "gate_dropped": 0, "clean_packages": 1}
+        return secbrief.render_briefing(f, [], cov, {"pypi": [1], "brew": {}, "deb_hosts": {}},
+                                        dict(secbrief.DEFAULT_CONFIG), [], "T", False,
+                                        details_dir=d)
+
+    def test_main_has_must_and_links_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            txt = self._render(d)
+            self.assertIn("## 要対応", txt)
+            self.assertIn("badpkg", txt)
+            self.assertNotIn("recpkg", txt)
+            self.assertNotIn("obspkg", txt)
+            self.assertIn("## 詳細", txt)
+            self.assertIn("briefing-recommend.md", txt)
+            self.assertIn("briefing-observe.md", txt)
+
+    def test_detail_files_have_their_sections(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._render(d)
+            rec = open(os.path.join(d, "briefing-recommend.md"), encoding="utf-8").read()
+            obs = open(os.path.join(d, "briefing-observe.md"), encoding="utf-8").read()
+            self.assertIn("recpkg", rec)
+            self.assertNotIn("obspkg", rec)
+            self.assertIn("obspkg", obs)
+            self.assertNotIn("badpkg", rec)
+
+    def test_must_block_has_no_link_bullets(self):
+        """room-post.py reads ## 要対応 .. next ## ; links must live outside it."""
+        with tempfile.TemporaryDirectory() as d:
+            txt = self._render(d)
+            block = txt.split("## 要対応", 1)[1].split("## ", 1)[0]
+            self.assertNotIn("briefing-recommend.md", block)
+
+
 if __name__ == "__main__":
     unittest.main()
