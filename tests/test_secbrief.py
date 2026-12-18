@@ -431,5 +431,50 @@ class TestBriefingSplit(unittest.TestCase):
             self.assertNotIn("briefing-recommend.md", block)
 
 
+class TestInvPipEnv(unittest.TestCase):
+    """inv_pip must not inherit PYTHONPATH/PYTHONHOME: a parent shell that sets them made
+    pip list report another interpreter's site-packages (hermes-agent 0.0.0, 32+16 rows)."""
+
+    def test_env_strips_pythonpath_and_pythonhome(self):
+        import subprocess
+        seen = {}
+
+        class P:
+            returncode = 0
+            stdout = '[{"name": "requests", "version": "2.31.0"}]'
+            stderr = ""
+
+        def fake_run(cmd, **kw):
+            seen.update(kw)
+            return P()
+
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "/x/hermes-agent", "PYTHONHOME": "/y"}):
+            with mock.patch.object(subprocess, "run", fake_run):
+                rows = secbrief.inv_pip("/usr/bin/python3")
+        self.assertEqual(rows, [{"name": "requests", "version": "2.31.0", "ecosystem": "PyPI"}])
+        env = seen.get("env")
+        self.assertIsInstance(env, dict)
+        self.assertNotIn("PYTHONPATH", env)
+        self.assertNotIn("PYTHONHOME", env)
+
+    def test_other_env_kept(self):
+        import subprocess
+        seen = {}
+
+        class P:
+            returncode = 0
+            stdout = "[]"
+            stderr = ""
+
+        def fake_run(cmd, **kw):
+            seen.update(kw)
+            return P()
+
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "/x", "HINDSIGHT_FOO": "1"}):
+            with mock.patch.object(subprocess, "run", fake_run):
+                secbrief.inv_pip("python3")
+        self.assertEqual(seen["env"].get("HINDSIGHT_FOO"), "1")
+
+
 if __name__ == "__main__":
     unittest.main()

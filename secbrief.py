@@ -155,12 +155,23 @@ def load_config(path=None):
 
 # ---------------------------------------------------------------- inventory
 def inv_pip(python):
-    """Return [{name, version, ecosystem:'PyPI'}] for one python interpreter."""
-    rc, out, err = run([python, "-m", "pip", "list", "--format=json", "--disable-pip-version-check"],
-                       timeout=180)
-    if rc != 0:
-        raise RuntimeError(f"pip list failed for {python}: {err.strip()[:200]}")
-    items = json.loads(out or "[]")
+    """Return [{name, version, ecosystem:'PyPI'}] for one python interpreter.
+
+    PYTHONPATH/PYTHONHOME are stripped from the child's env: a parent that sets
+    them (e.g. a shell wrapper around secbrief) would otherwise make pip list
+    see another interpreter's site-packages (an editable hermes-agent 0.0.0
+    with its own advisories appeared this way).
+    """
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    try:
+        p = subprocess.run([python, "-m", "pip", "list", "--format=json",
+                            "--disable-pip-version-check"],
+                           capture_output=True, text=True, timeout=180, env=env)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise RuntimeError(f"pip list failed for {python}: {e}")
+    if p.returncode != 0:
+        raise RuntimeError(f"pip list failed for {python}: {p.stderr.strip()[:200]}")
+    items = json.loads(p.stdout or "[]")
     return [{"name": i["name"].lower(), "version": i["version"], "ecosystem": "PyPI"}
             for i in items if i.get("name") and i.get("version")]
 
